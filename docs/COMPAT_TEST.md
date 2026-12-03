@@ -5,8 +5,8 @@ If it fails, we fall back to Qt WebEngine (see `DECISIONS.md`).
 
 **Status (0.1.3):** the core works. Login, saved sessions, messaging,
 sending media, notifications, the tray, downloads, user profiles, documents
-and crash recovery are confirmed on real hardware. 0.1.3 fixes paste /
-drag-and-drop (#5) and external links (#15); both need confirming on Mint.
+crash recovery, paste / drag-and-drop and external links are confirmed on
+real hardware.
 Voice notes, video/GIF playback, spell-check, calls and the unread
 indicator still need checking.
 
@@ -48,7 +48,7 @@ Include **Diagnostics → Copy as text** (tray menu or `rzap --diagnostics`) wit
 | 2 | Link the phone; chats load; session survives quit + restart | ✅ | |
 | 3 | Send/receive text, emoji, reactions | ✅ | |
 | 4 | Send image, video, document (file picker opens) | ✅ | |
-| 5 | Paste an image from the clipboard; drag-and-drop a file | ❌ → ⏳ | Failed in 0.1.2. Fixed in 0.1.3, needs confirming (see below) |
+| 5 | Paste an image from the clipboard; drag-and-drop a file | ✅ | Failed in 0.1.2; fixed in 0.1.3 (see below) |
 | 6 | Play a received **voice note** | ⏳ | |
 | 7 | **Record and send** a voice note (microphone prompt, then audio sent) | ⏳ | Log should show `permission request: Microphone` |
 | 8 | Play a received video and a GIF/sticker | ⏳ | |
@@ -60,7 +60,7 @@ Include **Diagnostics → Copy as text** (tray menu or `rzap --diagnostics`) wit
 | 13 | Launching `rzap` again focuses the existing window (single instance) | ✅ | |
 | 14 | Download a document; it lands in ~/Downloads with a "Download complete" notification | ✅ | |
 | 14b | Open a document sent by someone else (in-app PDF viewer) | ✅ | Viewer loads from `webtp.whatsapp.net/pdf-viewer` |
-| 15 | External links open in the default browser | ❌ → ⏳ | Failed in 0.1.2. Fixed in 0.1.3, needs confirming (see below) |
+| 15 | External links open in the default browser | ✅ | Failed in 0.1.2; fixed in 0.1.3 (see below) |
 | 16 | Spell-check underlines typos (right-click suggestions) | ⏳ | |
 | 17 | Window is not blank/white on your GPU | ✅ | AMD |
 | 18 | CPU/RAM after 30 minutes idle (System Monitor) | ✅ | |
@@ -108,8 +108,8 @@ in your default browser, and RZap should stay on WhatsApp. The log shows
 | 0.1.0 → 0.1.1 | Tray red dot never showed | The unread count is read from any digits in the title (the format varies), like ZapZap does. *Awaiting confirmation.* |
 | 0.1.1 → 0.1.2 | After killing the `WebKitWebProcess`, RZap showed a blank window, including on relaunch (single instance re-focused the dead window) | Automatic reload when the web process dies (max 3 per minute, then a notification asks you to use **Tray → Reload WhatsApp**) |
 | 0.1.0 | Documents and user profiles seemed not to open | Not reproducible after restarting. Probably the dead-web-process state above |
-| 0.1.2 → 0.1.3 | Links in messages did nothing (#15). Tauri's opener plugin took over `target="_blank"` clicks and asked over IPC to open them, but the WhatsApp window has no IPC permissions, so the request was rejected | Plugin link handling turned off. External link clicks go through RZap's new-window handler to the default browser. Same-tab links and `window.open()` popups to other sites go there too, instead of replacing WhatsApp or opening a bare window. *Awaiting confirmation.* |
-| 0.1.2 → 0.1.3 | Paste an image / drag-and-drop a file did nothing (#5). Tauri's drop handler swallowed file drops. WebKitGTK also gives the page no files for a pasted image or a dropped file | Tauri's drop handler disabled. RZap reads pasted images, files copied in a file manager, and dropped files itself, then hands them to WhatsApp the way Chrome would. *Awaiting confirmation.* |
+| 0.1.2 → 0.1.3 | Links in messages did nothing (#15). Tauri's opener plugin took over `target="_blank"` clicks and asked over IPC to open them, but the WhatsApp window has no IPC permissions, so the request was rejected | Plugin link handling turned off. External link clicks go through RZap's new-window handler to the default browser. Same-tab links and `window.open()` popups to other sites go there too, instead of replacing WhatsApp or opening a bare window. Confirmed on Mint. |
+| 0.1.2 → 0.1.3 | Paste an image / drag-and-drop a file did nothing (#5). Tauri's drop handler swallowed file drops. WebKitGTK also gives the page no files for a pasted image or a dropped file | Tauri's drop handler disabled. RZap reads pasted images, files copied in a file manager, and dropped files itself, then hands them to WhatsApp the way Chrome would. Confirmed on Mint. |
 
 ## Known harmless console messages
 
