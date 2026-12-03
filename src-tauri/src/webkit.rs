@@ -1,7 +1,11 @@
 //! Direct WebKitGTK integration for things Tauri does not expose:
 //! native notifications (with click-to-open-chat) and spell-checking.
 
-use std::{cell::RefCell, collections::HashMap};
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    time::{Duration, Instant},
+};
 
 use tauri::{AppHandle, Manager, WebviewWindow};
 use webkit2gtk::{
@@ -13,7 +17,14 @@ thread_local! {
     /// Notifications currently on screen, by WebKit notification id.
     /// WebKit objects are not `Send`, so they live on the GTK main thread.
     static ACTIVE: RefCell<HashMap<u64, Notification>> = RefCell::new(HashMap::new());
+
+    /// When the web process last died, to stop reloading in a crash loop.
+    static CRASHES: RefCell<Vec<Instant>> = const { RefCell::new(Vec::new()) };
 }
+
+/// Auto-reloads allowed within `CRASH_WINDOW` before giving up.
+const MAX_AUTO_RELOADS: usize = 3;
+const CRASH_WINDOW: Duration = Duration::from_secs(60);
 
 /// Spell-check languages: the user's locale plus en_US.
 /// Dictionaries come from the system (hunspell-* packages via enchant).
@@ -58,6 +69,32 @@ pub fn setup(window: &WebviewWindow) {
             let origin = SecurityOrigin::for_uri(crate::WHATSAPP_URL);
             ctx.initialize_notification_permissions(&[&origin], &[]);
         }
+
+        // If the WebKit web process dies (crash, out of memory, or killed), the
+        // window would stay blank. Reload it, like a browser's crashed tab.
+        webview.connect_web_process_terminated(|webview, reason| {
+            log::warn!("WhatsApp web process terminated: {reason:?}");
+            let now = Instant::now();
+            let recent = CRASHES.with(|c| {
+                let mut c = c.borrow_mut();
+                c.retain(|t| now.duration_since(*t) < CRASH_WINDOW);
+                c.push(now);
+                c.len()
+            });
+            if recent > MAX_AUTO_RELOADS {
+                log::error!("web process keeps terminating; not reloading automatically");
+                crate::desktop_notify(
+                    "RZap: WhatsApp keeps crashing",
+                    "Use the tray menu \u{2192} Reload WhatsApp, or restart RZap.",
+                );
+                return;
+            }
+            let webview = webview.clone();
+            webkit2gtk::glib::timeout_add_local_once(Duration::from_millis(500), move || {
+                log::info!("reloading WhatsApp after web process termination");
+                webview.reload();
+            });
+        });
 
         webview.connect_show_notification(move |_webview, notification| {
             show_notification(&app, notification);

@@ -60,7 +60,7 @@ pub fn open_diagnostics(app: &AppHandle) {
     }
 }
 
-fn desktop_notify(summary: &str, body: &str) {
+pub(crate) fn desktop_notify(summary: &str, body: &str) {
     let (summary, body) = (summary.to_string(), body.to_string());
     std::thread::spawn(move || {
         let _ = notify_rust::Notification::new()

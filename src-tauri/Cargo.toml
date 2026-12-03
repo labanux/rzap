@@ -1,6 +1,6 @@
 [package]
 name = "rzap"
-version = "0.1.1"
+version = "0.1.2"
 description = "RZap - unofficial WhatsApp Web desktop client for Linux Mint"
 authors = ["RZap contributors"]
 license = "GPL-3.0-or-later"
