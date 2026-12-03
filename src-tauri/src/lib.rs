@@ -2,15 +2,21 @@
 
 mod diagnostics;
 mod env;
+#[cfg(target_os = "linux")]
+mod files;
 mod tray;
 #[cfg(target_os = "linux")]
 mod webkit;
 
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use tauri::{
-    webview::{DownloadEvent, NewWindowResponse, PermissionKind, PermissionResponse},
+    webview::{DownloadEvent, NewWindowFeatures, PermissionKind, PermissionResponse},
     AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_opener::OpenerExt;
+
+type NewWindowResponse = tauri::webview::NewWindowResponse<tauri::Wry>;
 
 pub const WHATSAPP_URL: &str = "https://web.whatsapp.com/";
 pub const MAIN_WINDOW: &str = "main";
@@ -51,10 +57,14 @@ pub fn open_diagnostics(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    let built = WebviewWindowBuilder::new(app, DIAGNOSTICS_WINDOW, WebviewUrl::App("index.html".into()))
-        .title("RZap Diagnostics")
-        .inner_size(640.0, 720.0)
-        .build();
+    let built = WebviewWindowBuilder::new(
+        app,
+        DIAGNOSTICS_WINDOW,
+        WebviewUrl::App("index.html".into()),
+    )
+    .title("RZap Diagnostics")
+    .inner_size(640.0, 720.0)
+    .build();
     if let Err(e) = built {
         log::error!("could not open diagnostics window: {e}");
     }
@@ -78,80 +88,159 @@ fn is_whatsapp_host(url: &tauri::Url) -> bool {
         .unwrap_or(false)
 }
 
+/// A web link that belongs in the user's browser rather than in RZap.
+fn is_external(url: &tauri::Url) -> bool {
+    matches!(url.scheme(), "http" | "https") && !is_whatsapp_host(url)
+}
+
+fn open_in_browser(app: &AppHandle, url: &tauri::Url) {
+    log::info!("opening external link in browser: {url}");
+    if let Err(e) = app.opener().open_url(url.as_str(), None::<&str>) {
+        log::warn!("could not open {url}: {e}");
+    }
+}
+
+/// Sends WhatsApp's external link clicks through `window.open(url)`; see links.js.
+const LINKS_JS: &str = include_str!("links.js");
+
+/// Handles `window.open()` called without a URL, where the page sets the new
+/// window's location afterwards. The popup starts hidden: an external
+/// address goes to the browser and the popup closes; a WhatsApp page is shown.
+fn popup_catcher(app: &AppHandle, features: NewWindowFeatures) -> NewWindowResponse {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let label = format!("popup-{}", NEXT.fetch_add(1, Ordering::Relaxed));
+    let nav_app = app.clone();
+    let nav_label = label.clone();
+    let blank = "about:blank".parse().expect("valid URL");
+    let built = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(blank))
+        .title("RZap")
+        .visible(false)
+        .window_features(features)
+        .on_navigation(move |url| {
+            log::info!("popup navigation: {url}");
+            let Some(window) = nav_app.get_webview_window(&nav_label) else {
+                return true;
+            };
+            if is_external(url) {
+                open_in_browser(&nav_app, url);
+                // Not from inside the navigation callback.
+                let _ = nav_app.run_on_main_thread(move || {
+                    let _ = window.destroy();
+                });
+                false
+            } else {
+                if url.scheme() != "about" {
+                    let _ = window.show();
+                }
+                true
+            }
+        })
+        .build();
+    match built {
+        Ok(window) => {
+            // Nothing was ever loaded into it: don't leave it around hidden.
+            let window2 = window.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(30));
+                if !window2.is_visible().unwrap_or(true) {
+                    let _ = window2.destroy();
+                }
+            });
+            NewWindowResponse::Create { window }
+        }
+        Err(e) => {
+            log::warn!("could not create popup window: {e}");
+            NewWindowResponse::Deny
+        }
+    }
+}
+
+/// The page the main window loads. Debug builds accept `RZAP_URL` so link,
+/// paste and drop handling can be tested against a local page.
+fn start_url() -> tauri::Url {
+    #[cfg(debug_assertions)]
+    if let Some(url) = std::env::var("RZAP_URL").ok().and_then(|u| u.parse().ok()) {
+        return url;
+    }
+    WHATSAPP_URL.parse().expect("valid URL")
+}
+
 fn create_main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let data_dir = app.path().app_data_dir()?.join("webview");
     let opener_app = app.clone();
 
-    let window = WebviewWindowBuilder::new(
-        app,
-        MAIN_WINDOW,
-        WebviewUrl::External(WHATSAPP_URL.parse().expect("valid URL")),
-    )
-    .title("RZap")
-    .inner_size(1100.0, 760.0)
-    .min_inner_size(420.0, 500.0)
-    .user_agent(&user_agent())
-    .data_directory(data_dir)
-    .on_navigation(|url| {
-        log::info!("navigation: {url}");
-        true
-    })
-    .on_permission_request(|_, kind| {
-        log::info!("permission request: {kind:?}");
-        match kind {
-        PermissionKind::Notifications | PermissionKind::Microphone | PermissionKind::Camera => {
-            PermissionResponse::Allow
-        }
-        PermissionKind::Geolocation => PermissionResponse::Deny,
-        _ => PermissionResponse::Default,
-        }
-    })
-    .on_new_window(move |url, features| {
-        log::info!("new window request: {url} ({features:?})");
-        // WhatsApp opens external links with target=_blank: send them to the
-        // default browser instead of a bare WebKit window.
-        let external = matches!(url.scheme(), "http" | "https") && !is_whatsapp_host(&url);
-        if external {
-            log::info!("opening external link in browser: {url}");
-            if let Err(e) = opener_app.opener().open_url(url.as_str(), None::<&str>) {
-                log::warn!("could not open {url}: {e}");
+    let window = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::External(start_url()))
+        .title("RZap")
+        .inner_size(1100.0, 760.0)
+        .min_inner_size(420.0, 500.0)
+        .user_agent(&user_agent())
+        .data_directory(data_dir)
+        .initialization_script(LINKS_JS)
+        .initialization_script(files::FILES_JS)
+        // Tauri's own file-drop handler swallows drops on Linux, so WhatsApp never
+        // saw dragged files. Let WebKit deliver them to the page as HTML5 drops.
+        .disable_drag_drop_handler()
+        .on_navigation(|url| {
+            log::info!("navigation: {url}");
+            true
+        })
+        .on_permission_request(|_, kind| {
+            log::info!("permission request: {kind:?}");
+            match kind {
+                PermissionKind::Notifications
+                | PermissionKind::Microphone
+                | PermissionKind::Camera => PermissionResponse::Allow,
+                PermissionKind::Geolocation => PermissionResponse::Deny,
+                _ => PermissionResponse::Default,
             }
-            NewWindowResponse::Deny
-        } else {
-            log::info!("allowing popup window: {url}");
-            NewWindowResponse::Allow
-        }
-    })
-    .on_document_title_changed(|window, title| {
-        let unread = parse_unread(&title);
-        log::info!("title changed: {title:?} -> unread {unread}");
-        let label = if unread > 0 { format!("({unread}) RZap") } else { "RZap".into() };
-        let _ = window.set_title(&label);
-        tray::set_unread(window.app_handle(), unread);
-    })
-    .on_download(|_webview, event| {
-        match event {
-            DownloadEvent::Requested { url, destination } => {
-                log::info!("download {url} -> {}", destination.display());
+        })
+        .on_new_window(move |url, features| {
+            log::info!("new window request: {url}");
+            if is_external(&url) {
+                open_in_browser(&opener_app, &url);
+                NewWindowResponse::Deny
+            } else if url.as_str() == "about:blank" {
+                // window.open() without a URL; the page sets its location afterwards.
+                popup_catcher(&opener_app, features)
+            } else {
+                log::info!("allowing popup window: {url}");
+                NewWindowResponse::Allow
             }
-            DownloadEvent::Finished { url, path, success } => {
-                log::info!("download finished ({success}): {url}");
-                if success {
-                    let name = path
-                        .as_ref()
-                        .and_then(|p| p.file_name())
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| "File".into());
-                    desktop_notify("Download complete", &format!("{name} saved to Downloads"));
-                } else {
-                    desktop_notify("Download failed", url.as_str());
+        })
+        .on_document_title_changed(|window, title| {
+            let unread = parse_unread(&title);
+            log::info!("title changed: {title:?} -> unread {unread}");
+            let label = if unread > 0 {
+                format!("({unread}) RZap")
+            } else {
+                "RZap".into()
+            };
+            let _ = window.set_title(&label);
+            tray::set_unread(window.app_handle(), unread);
+        })
+        .on_download(|_webview, event| {
+            match event {
+                DownloadEvent::Requested { url, destination } => {
+                    log::info!("download {url} -> {}", destination.display());
                 }
+                DownloadEvent::Finished { url, path, success } => {
+                    log::info!("download finished ({success}): {url}");
+                    if success {
+                        let name = path
+                            .as_ref()
+                            .and_then(|p| p.file_name())
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_else(|| "File".into());
+                        desktop_notify("Download complete", &format!("{name} saved to Downloads"));
+                    } else {
+                        desktop_notify("Download failed", url.as_str());
+                    }
+                }
+                _ => {}
             }
-            _ => {}
-        }
-        true
-    })
-    .build()?;
+            true
+        })
+        .build()?;
 
     #[cfg(target_os = "linux")]
     webkit::setup(&window);
@@ -179,7 +268,11 @@ fn wants_diagnostics(args: &[String]) -> bool {
 
 #[tauri::command]
 fn diagnostics(app: AppHandle) -> diagnostics::Diagnostics {
-    let data_dir = app.path().app_data_dir().unwrap_or_default().join("webview");
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .unwrap_or_default()
+        .join("webview");
     diagnostics::collect(&data_dir)
 }
 
@@ -195,7 +288,14 @@ pub fn run() {
                 show_main_window(app);
             }
         }))
-        .plugin(tauri_plugin_opener::init())
+        // The plugin's default script intercepts target="_blank" clicks and asks
+        // over IPC to open them, which the WhatsApp window may not do (it has no
+        // capabilities), so links did nothing. RZap handles links itself.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![diagnostics])
         .setup(|app| {
             let handle = app.handle();

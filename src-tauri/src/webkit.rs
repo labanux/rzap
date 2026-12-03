@@ -1,5 +1,6 @@
 //! Direct WebKitGTK integration for things Tauri does not expose:
-//! native notifications (with click-to-open-chat) and spell-checking.
+//! native notifications (with click-to-open-chat), spell-checking, crash
+//! recovery, and pasting/dropping files (see `files.rs`).
 
 use std::{
     cell::RefCell,
@@ -95,6 +96,8 @@ pub fn setup(window: &WebviewWindow) {
                 webview.reload();
             });
         });
+
+        crate::files::setup(&webview);
 
         webview.connect_show_notification(move |_webview, notification| {
             show_notification(&app, notification);

@@ -21,6 +21,12 @@ RZap is a Rust rewrite of the ideas in [ZapZap](https://github.com/rafatosta/zap
 * The WhatsApp window loads a **remote** origin and has **no Tauri capability**:
   it cannot call any RZap command. Integration (notifications, unread count,
   downloads, permissions) is done from the Rust side via WebKitGTK signals.
+* Two small scripts are injected into the WhatsApp page: `links.js` sends
+  external link clicks to the browser, and `files.js` hands over pasted and
+  dropped files. They add no channel back to RZap. Only RZap calls into the page,
+  and only after a Ctrl+V or a drop by the user.
+* Tauri's opener plugin runs with its link-click script turned off (that script
+  needs IPC, which the WhatsApp window does not have).
 * The diagnostics window is local and may call only `diagnostics`
   (`src-tauri/capabilities/diagnostics.json`, enforced via the app manifest in `build.rs`).
 * Permissions: notifications, microphone and camera are allowed; geolocation is denied;
