@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "rzap",
+  "mainBinaryName": "rzap",
+  "version": "0.1.0",
+  "identifier": "io.github.labanux.rzap",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "deb"
+    ],
+    "publisher": "RZap contributors",
+    "homepage": "https://github.com/labanux/rzap",
+    "category": "SocialNetworking",
+    "shortDescription": "Unofficial WhatsApp Web desktop client",
+    "longDescription": "RZap wraps WhatsApp Web in a lightweight desktop app for Linux Mint, with a tray icon, native notifications, spell-checking and download handling. Not affiliated with WhatsApp or Meta.",
+    "copyright": "Copyright (C) 2026 RZap contributors",
+    "license": "GPL-3.0-or-later",
+    "licenseFile": "../LICENSE",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/256x256.png",
+      "icons/icon.png"
+    ],
+    "linux": {
+      "deb": {
+        "section": "net",
+        "recommends": [
+          "gstreamer1.0-libav",
+          "gstreamer1.0-plugins-bad",
+          "gstreamer1.0-pulseaudio",
+          "gstreamer1.0-gl",
+          "hunspell-en-us"
+        ],
+        "files": {
+          "/usr/share/metainfo/io.github.labanux.rzap.metainfo.xml": "../packaging/io.github.labanux.rzap.metainfo.xml"
+        },
+        "desktopTemplate": "../packaging/rzap.desktop"
+      }
+    }
+  }
+}

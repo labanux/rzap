@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RZap Diagnostics</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header>
+      <img src="/rzap.png" alt="" width="48" height="48" />
+      <div>
+        <h1>RZap diagnostics</h1>
+        <p class="muted">Compatibility test build: share this page when reporting results.</p>
+      </div>
+    </header>
+    <main>
+      <section id="warnings"></section>
+      <table id="facts"><tbody></tbody></table>
+      <h2>GStreamer plugins</h2>
+      <table id="plugins"><tbody></tbody></table>
+      <div class="actions">
+        <button id="copy">Copy as text</button>
+        <button id="refresh">Refresh</button>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=RZap
+GenericName=WhatsApp Web Client
+Comment={{comment}}
+Exec={{exec}} %U
+Icon={{icon}}
+Terminal=false
+StartupWMClass=rzap
+StartupNotify=true
+Categories=Network;InstantMessaging;Chat;
+Keywords=whatsapp;chat;messenger;message;

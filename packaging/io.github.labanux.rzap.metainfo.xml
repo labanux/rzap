@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.labanux.rzap</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>RZap</name>
+  <summary>Unofficial WhatsApp Web desktop client</summary>
+  <description>
+    <p>
+      RZap wraps WhatsApp Web in a lightweight desktop app for Linux Mint,
+      with a tray icon, native notifications, spell-checking and download handling.
+    </p>
+    <p>RZap is not affiliated with, endorsed by, or sponsored by WhatsApp or Meta.</p>
+  </description>
+  <launchable type="desktop-id">rzap.desktop</launchable>
+  <url type="homepage">https://github.com/labanux/rzap</url>
+  <url type="bugtracker">https://github.com/labanux/rzap/issues</url>
+  <categories>
+    <category>Network</category>
+    <category>InstantMessaging</category>
+  </categories>
+  <content_rating type="oars-1.1"><content_attribute id="social-chat">intense</content_attribute></content_rating>
+  <releases>
+    <release version="0.1.0" date="2026-12-03"><description><p>Compatibility test build.</p></description></release>
+  </releases>
+</component>
