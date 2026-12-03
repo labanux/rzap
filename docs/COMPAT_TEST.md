@@ -54,7 +54,21 @@ Record ✅ / ❌ / notes. Include the output of **Diagnostics → Copy as text**
 |---|---|
 | `RZAP_DISABLE_DMABUF=1` / `0` | Force the NVIDIA blank-window workaround on/off (auto-enabled with the proprietary driver). |
 | `RZAP_USER_AGENT="..."` | Try a different browser user agent. |
+| `RZAP_JS_CONSOLE=1` | Also print WhatsApp's JavaScript console (errors) to the terminal. |
 | `RUST_LOG=debug` | More logging. |
+
+## Reporting a problem
+
+1. Quit RZap from the tray, then run it from a terminal and reproduce the problem:
+
+   ```bash
+   RUST_LOG=info RZAP_JS_CONSOLE=1 rzap 2>&1 | tee ~/rzap.log
+   ```
+
+2. Send `~/rzap.log` (it shows navigations, pop-ups, downloads, permission
+   requests, title changes and JavaScript errors).
+3. For layout or click problems, tray menu → **Web Inspector…** → *Console* tab
+   shows errors live, and *Elements* lets you inspect what was clicked.
 
 To reset the WhatsApp session, quit RZap and delete
 `~/.local/share/io.github.labanux.rzap/webview`.

@@ -15,9 +15,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Show RZap", true, None::<&str>)?;
     let reload = MenuItem::with_id(app, "reload", "Reload WhatsApp", true, None::<&str>)?;
     let diagnostics = MenuItem::with_id(app, "diagnostics", "Diagnostics…", true, None::<&str>)?;
+    let inspector = MenuItem::with_id(app, "inspector", "Web Inspector…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit RZap", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&show, &reload, &diagnostics, &sep, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &reload, &diagnostics, &inspector, &sep, &quit])?;
 
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(Image::from_bytes(ICON)?)
@@ -31,6 +32,13 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 }
             }
             "diagnostics" => crate::open_diagnostics(app),
+            #[cfg(target_os = "linux")]
+            "inspector" => {
+                if let Some(w) = app.get_webview_window(crate::MAIN_WINDOW) {
+                    crate::show_main_window(app);
+                    crate::webkit::open_inspector(&w);
+                }
+            }
             "quit" => app.exit(0),
             _ => {}
         })

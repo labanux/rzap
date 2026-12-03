@@ -29,14 +29,12 @@ pub fn user_agent() -> String {
     std::env::var("RZAP_USER_AGENT").unwrap_or_else(|_| DEFAULT_USER_AGENT.into())
 }
 
-/// Parses WhatsApp's document title, e.g. "(3) WhatsApp" -> 3.
+/// Unread count from WhatsApp's document title. The format varies
+/// ("(3) WhatsApp", "WhatsApp (3)", localized variants), so like ZapZap we
+/// take the digits in the title.
 fn parse_unread(title: &str) -> u32 {
-    title
-        .trim()
-        .strip_prefix('(')
-        .and_then(|rest| rest.split_once(')'))
-        .and_then(|(n, _)| n.trim().parse().ok())
-        .unwrap_or(0)
+    let digits: String = title.chars().filter(char::is_ascii_digit).collect();
+    digits.parse().unwrap_or(0)
 }
 
 pub fn show_main_window(app: &AppHandle) {
@@ -94,14 +92,22 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     .min_inner_size(420.0, 500.0)
     .user_agent(&user_agent())
     .data_directory(data_dir)
-    .on_permission_request(|_, kind| match kind {
+    .on_navigation(|url| {
+        log::info!("navigation: {url}");
+        true
+    })
+    .on_permission_request(|_, kind| {
+        log::info!("permission request: {kind:?}");
+        match kind {
         PermissionKind::Notifications | PermissionKind::Microphone | PermissionKind::Camera => {
             PermissionResponse::Allow
         }
         PermissionKind::Geolocation => PermissionResponse::Deny,
         _ => PermissionResponse::Default,
+        }
     })
-    .on_new_window(move |url, _features| {
+    .on_new_window(move |url, features| {
+        log::info!("new window request: {url} ({features:?})");
         // WhatsApp opens external links with target=_blank: send them to the
         // default browser instead of a bare WebKit window.
         let external = matches!(url.scheme(), "http" | "https") && !is_whatsapp_host(&url);
@@ -118,6 +124,7 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     })
     .on_document_title_changed(|window, title| {
         let unread = parse_unread(&title);
+        log::info!("title changed: {title:?} -> unread {unread}");
         let label = if unread > 0 { format!("({unread}) RZap") } else { "RZap".into() };
         let _ = window.set_title(&label);
         tray::set_unread(window.app_handle(), unread);
@@ -223,6 +230,8 @@ mod tests {
         assert_eq!(parse_unread("(120) WhatsApp"), 120);
         assert_eq!(parse_unread("WhatsApp"), 0);
         assert_eq!(parse_unread("(x) WhatsApp"), 0);
+        assert_eq!(parse_unread("WhatsApp (7)"), 7);
+        assert_eq!(parse_unread("WhatsApp • 12"), 12);
         assert_eq!(parse_unread(""), 0);
     }
 }

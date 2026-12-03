@@ -5,7 +5,8 @@ use std::{cell::RefCell, collections::HashMap};
 
 use tauri::{AppHandle, Manager, WebviewWindow};
 use webkit2gtk::{
-    Notification, NotificationExt, SecurityOrigin, WebContextExt, WebViewExt,
+    Notification, NotificationExt, SecurityOrigin, SettingsExt, WebContextExt, WebInspectorExt,
+    WebViewExt,
 };
 
 thread_local! {
@@ -37,6 +38,14 @@ pub fn setup(window: &WebviewWindow) {
     let app = window.app_handle().clone();
     let result = window.with_webview(move |platform| {
         let webview = platform.inner();
+
+        // RZAP_JS_CONSOLE=1 copies WhatsApp's JavaScript console to stdout,
+        // so errors can be shared from a terminal.
+        if std::env::var("RZAP_JS_CONSOLE").is_ok_and(|v| v == "1") {
+            if let Some(settings) = WebViewExt::settings(&webview) {
+                settings.set_enable_write_console_messages_to_stdout(true);
+            }
+        }
 
         if let Some(ctx) = webview.context() {
             ctx.set_spell_checking_enabled(true);
@@ -103,4 +112,20 @@ fn show_notification(app: &AppHandle, notification: &Notification) {
             Err(e) => log::warn!("could not show notification: {e}"),
         }
     });
+}
+
+/// Opens the WebKit Web Inspector for the WhatsApp page (tray menu).
+pub fn open_inspector(window: &WebviewWindow) {
+    let result = window.with_webview(|platform| {
+        let webview = platform.inner();
+        if let Some(settings) = WebViewExt::settings(&webview) {
+            settings.set_enable_developer_extras(true);
+        }
+        if let Some(inspector) = webview.inspector() {
+            inspector.show();
+        }
+    });
+    if let Err(e) = result {
+        log::error!("could not open the Web Inspector: {e}");
+    }
 }
