@@ -7,8 +7,6 @@
 - Update `main` only after the work is complete **and** the project owner has
   confirmed it (for example after testing the CI-built `.deb` on Linux Mint).
   Never push to `main` without that confirmation.
-- The repository uses SHA-256 object format. A clone made with the wrong
-  format is empty; clone again with plain `git clone`, which detects it.
 
 ## Documentation
 
