@@ -29,6 +29,7 @@ RZap is not affiliated with, endorsed by, or sponsored by WhatsApp or Meta.
 2. Does not support multiple accounts
 3. Paste and drag-and-drop take up to 100 MB at a time; use WhatsApp's attach button (📎) for larger files
 4. Pasting files through the right-click menu doesn't work yet; use Ctrl+V
+5. The **Status** tab shows only a loading spinner (reported on 0.1.3, cause under investigation)
 
 ## Install (Linux Mint 22.3 / Ubuntu 24.04)
 

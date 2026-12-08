@@ -67,6 +67,15 @@ Include **Diagnostics → Copy as text** (tray menu or `rzap --diagnostics`) wit
 | 19 | Voice/video **calls**, if WhatsApp Web offers them in this browser | ⏳ | |
 | 20 | Open a contact's profile by clicking their name or phone number | ✅ | |
 | 21 | Recovers after the WebKit process is killed or crashes (0.1.2) | ✅ | Auto-reload confirmed on Mint |
+| 22 | Open the **Status** tab; status updates load and can be viewed | ❌ | Reported on 0.1.3: only a loading spinner, never shows. Cause not found yet; needs a log (see below) |
+
+### Status tab (22)
+
+Nothing in RZap touches WhatsApp's Status. The spinner means WhatsApp Web's
+own request or script for Status never finishes in WebKitGTK. To find out why,
+run RZap from a terminal, open the **Status** tab, wait about 30 seconds, then
+send `~/rzap.log` (see *Reporting a problem*). Also send what the **Console**
+and **Network** tabs of **Web Inspector…** show (failed or pending requests).
 
 ### Red dot (11b)
 
